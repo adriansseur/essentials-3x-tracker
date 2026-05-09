@@ -83,6 +83,12 @@ details.help p { margin:6px 0; color:var(--muted); font-size:13px; }
 .modified { color:var(--warn); font-size:11px; font-weight:600; }
 .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111827; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:9999; }
 .toast.show { opacity:1; }
+.drag-handle { cursor:grab; color:var(--muted); padding:4px 8px 4px 2px; font-size:18px; line-height:1; user-select:none; flex-shrink:0; }
+.drag-handle:active { cursor:grabbing; }
+.card[draggable="true"] { transition:opacity .15s; }
+.card.is-dragging { opacity:.35; }
+.card.drop-above { box-shadow:0 -3px 0 0 var(--accent); }
+.card.drop-below { box-shadow:0 3px 0 0 var(--accent); }
 </style>
 </head>
 <body>
@@ -164,16 +170,67 @@ let state = {
 
 function loadProfileData() {
   const raw = localStorage.getItem(STORAGE_KEY(state.profile));
-  state.data = raw ? JSON.parse(raw) : { customizations:{}, log:{} };
+  state.data = raw ? JSON.parse(raw) : { customizations:{}, log:{}, extraExercises:{}, exerciseOrder:{} };
+  if (!state.data.extraExercises) state.data.extraExercises = {};
+  if (!state.data.exerciseOrder) state.data.exerciseOrder = {};
+  state.week = state.data.lastWeek || 1;
+  state.day  = state.data.lastDay  || 0;
 }
 function saveProfileData() {
+  state.data.lastWeek = state.week;
+  state.data.lastDay  = state.day;
   localStorage.setItem(STORAGE_KEY(state.profile), JSON.stringify(state.data));
   localStorage.setItem('essentials3x:lastProfile', state.profile);
 }
 
 /* ====== Helpers ====== */
 function exKey(week, day, idx) { return `W${week}.D${day}.E${idx}`; }
+function extraExKey(week, day, id) { return `W${week}.D${day}.X:${id}`; }
 function todayStr() { return new Date().toISOString().slice(0,10); }
+function genId() { return Math.random().toString(36).slice(2, 9); }
+
+/* Returns ordered array of item ID strings, e.g. ["E0","E1","X:abc123"] */
+function getOrderedItems(week, day) {
+  const dayK = `W${week}.D${day}`;
+  const progEx = PROGRAM[week-1].days[day].exercises;
+  const extras = state.data.extraExercises[dayK] || [];
+  const stored = state.data.exerciseOrder[dayK];
+  const defaultOrder = [
+    ...progEx.map((_, i) => `E${i}`),
+    ...extras.map(ex => `X:${ex.id}`),
+  ];
+  if (!stored) return defaultOrder;
+  // Filter out stale entries (e.g. removed extras), keep all current
+  const exCount = progEx.length;
+  const extraIds = new Set(extras.map(ex => ex.id));
+  const valid = stored.filter(s => {
+    if (s.startsWith('E')) return parseInt(s.slice(1)) < exCount;
+    if (s.startsWith('X:')) return extraIds.has(s.slice(2));
+    return false;
+  });
+  // Append any items not yet in the stored order (newly added)
+  const inStored = new Set(valid);
+  defaultOrder.forEach(id => { if (!inStored.has(id)) valid.push(id); });
+  return valid;
+}
+
+function getOrCreateTodayLogByKey(k, targetSets) {
+  if (!state.data.log[k]) state.data.log[k] = [];
+  let entry = state.data.log[k].find(e => e.date === todayStr());
+  if (!entry) {
+    entry = { date: todayStr(), sets: Array.from({length: targetSets}, () => ({w:'', r:'', rpe:'', done:false})) };
+    state.data.log[k].push(entry);
+  }
+  return entry;
+}
+
+function getLastEntryByKey(k) {
+  const log = state.data.log[k] || [];
+  for (let i = log.length - 1; i >= 0; i--) {
+    if (log[i].date !== todayStr() && log[i].sets.some(s => s.done && s.w)) return log[i];
+  }
+  return null;
+}
 
 /* Returns the effective exercise (program merged with user customizations). */
 function getExercise(week, day, idx) {
@@ -249,9 +306,63 @@ function renderWeekDayPickers() {
 function renderWorkout() {
   const main = document.getElementById('workout');
   main.innerHTML = '';
-  const day = PROGRAM[state.week-1].days[state.day];
+  const dayK = `W${state.week}.D${state.day}`;
+  const extras = state.data.extraExercises[dayK] || [];
+  const orderedItems = getOrderedItems(state.week, state.day);
 
-  day.exercises.forEach((_, idx) => {
+  /* ---- shared: build the sets table for a card ---- */
+  function buildSetsTable(entry, last, onSetChange) {
+    const tbl = document.createElement('table');
+    tbl.className = 'sets-table';
+    tbl.innerHTML = `<thead><tr><th>Set</th><th>Weight</th><th>Reps</th><th>RPE</th><th>Done</th><th></th><th></th></tr></thead>`;
+    const tbody = document.createElement('tbody');
+    entry.sets.forEach((set, sIdx) => {
+      const tr = document.createElement('tr');
+      if (set.done) tr.classList.add('done');
+      const lastSet = last && last.sets[sIdx];
+      const lastTxt = lastSet && lastSet.w ? `${lastSet.w}×${lastSet.r}${lastSet.rpe?'@'+lastSet.rpe:''}` : '';
+      tr.innerHTML = `
+        <td class="set-num">${sIdx+1}</td>
+        <td><input type="number" step="0.5" inputmode="decimal" data-f="w" value="${set.w}"></td>
+        <td><input type="number" step="1" inputmode="numeric" data-f="r" value="${set.r}"></td>
+        <td><input type="number" step="0.5" inputmode="decimal" data-f="rpe" min="1" max="10" value="${set.rpe}"></td>
+        <td><input type="checkbox" data-f="done" ${set.done?'checked':''}></td>
+        <td class="last">${lastTxt ? 'last: '+lastTxt : ''}</td>
+        <td class="set-actions"><button class="btn tiny" data-action="del">−</button></td>
+      `;
+      tr.querySelectorAll('input').forEach(inp => {
+        if (inp.type !== 'checkbox') {
+          inp.addEventListener('input', () => {
+            set[inp.dataset.f] = inp.value;
+            saveProfileData();
+          });
+        }
+        inp.addEventListener('change', () => {
+          set[inp.dataset.f] = (inp.type === 'checkbox') ? inp.checked : inp.value;
+          saveProfileData(); onSetChange();
+        });
+      });
+      tr.querySelector('[data-action="del"]').addEventListener('click', () => {
+        if (entry.sets.length <= 1) { toast('Need at least 1 set'); return; }
+        entry.sets.splice(sIdx, 1); saveProfileData(); renderAll();
+      });
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    return tbl;
+  }
+
+  /* ---- shared: drag handle element ---- */
+  function makeDragHandle() {
+    const h = document.createElement('span');
+    h.className = 'drag-handle';
+    h.textContent = '⠿';
+    h.title = 'Drag to reorder';
+    return h;
+  }
+
+  /* ---- render program exercises ---- */
+  function buildProgCard(idx) {
     const ex = getExercise(state.week, state.day, idx);
     const entry = getOrCreateTodayLog(state.week, state.day, idx);
     const last = getLastEntry(state.week, state.day, idx);
@@ -259,11 +370,10 @@ function renderWorkout() {
 
     const card = document.createElement('div');
     card.className = 'card' + (allDone ? ' done' : '');
-    card.dataset.idx = idx;
 
-    /* HEAD: name + swap + edit + tag */
     const head = document.createElement('div');
     head.className = 'card-head';
+    head.appendChild(makeDragHandle());
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'ex-title';
@@ -282,12 +392,8 @@ function renderWorkout() {
     actions.className = 'actions';
     const editBtn = document.createElement('button');
     editBtn.className = 'btn tiny'; editBtn.textContent = 'Edit';
-    editBtn.addEventListener('click', () => {
-      const editor = card.querySelector('.editor');
-      editor.classList.toggle('open');
-    });
+    editBtn.addEventListener('click', () => card.querySelector('.editor').classList.toggle('open'));
     actions.appendChild(editBtn);
-
     if (ex._custom) {
       const resetBtn = document.createElement('button');
       resetBtn.className = 'btn tiny danger'; resetBtn.textContent = 'Reset';
@@ -298,18 +404,15 @@ function renderWorkout() {
       });
       actions.appendChild(resetBtn);
     }
-
     head.appendChild(titleWrap);
     head.appendChild(actions);
     card.appendChild(head);
 
-    /* META: target sets x reps @ RPE, rest */
     const meta = document.createElement('div');
     meta.className = 'meta';
     meta.innerHTML = `<b>${ex.sets}</b> working sets × <b>${ex.reps}</b> reps · RPE <b>${ex.rpe}</b> · rest <b>${ex.rest}</b> · warm-up <b>${ex.warmup || '0'}</b>`;
     card.appendChild(meta);
 
-    /* SWAP: substitution dropdown */
     if (ex._base.sub1 || ex._base.sub2) {
       const swap = document.createElement('div');
       swap.className = 'swap-row';
@@ -342,7 +445,6 @@ function renderWorkout() {
       card.appendChild(swap);
     }
 
-    /* NOTES */
     if (ex.notes) {
       const n = document.createElement('div');
       n.className = 'notes';
@@ -350,7 +452,6 @@ function renderWorkout() {
       card.appendChild(n);
     }
 
-    /* EDITOR: change sets/reps/rest/notes */
     const editor = document.createElement('div');
     editor.className = 'editor';
     editor.innerHTML = `
@@ -374,66 +475,252 @@ function renderWorkout() {
         const f = inp.dataset.f;
         const v = inp.value.trim();
         const baseV = (ex._base[f] || '').toString().trim();
-        if (v && v !== baseV) cust[f] = v;
-        else delete cust[f];
+        if (v && v !== baseV) cust[f] = v; else delete cust[f];
       });
       if (Object.keys(cust).length === 0) delete state.data.customizations[k];
       else state.data.customizations[k] = cust;
-      // Also resize today's log if working sets count changed
       const newTarget = targetSetsCount(cust.sets || ex._base.sets);
       while (entry.sets.length < newTarget) entry.sets.push({w:'',r:'',rpe:'',done:false});
       while (entry.sets.length > newTarget) entry.sets.pop();
       saveProfileData(); renderAll(); toast('Saved');
     });
     card.appendChild(editor);
+    card.appendChild(buildSetsTable(entry, last, () => { renderWorkout(); renderSummary(); }));
 
-    /* SETS TABLE */
-    const tbl = document.createElement('table');
-    tbl.className = 'sets-table';
-    tbl.innerHTML = `<thead><tr><th>Set</th><th>Weight</th><th>Reps</th><th>RPE</th><th>Done</th><th></th><th></th></tr></thead>`;
-    const tbody = document.createElement('tbody');
-    entry.sets.forEach((set, sIdx) => {
-      const tr = document.createElement('tr');
-      if (set.done) tr.classList.add('done');
-      const lastSet = last && last.sets[sIdx];
-      const lastTxt = lastSet && lastSet.w ? `${lastSet.w}×${lastSet.r}${lastSet.rpe?'@'+lastSet.rpe:''}` : '';
-      tr.innerHTML = `
-        <td class="set-num">${sIdx+1}</td>
-        <td><input type="number" step="0.5" inputmode="decimal" data-f="w" value="${set.w}"></td>
-        <td><input type="number" step="1" inputmode="numeric" data-f="r" value="${set.r}"></td>
-        <td><input type="number" step="0.5" inputmode="decimal" data-f="rpe" min="1" max="10" value="${set.rpe}"></td>
-        <td><input type="checkbox" data-f="done" ${set.done?'checked':''}></td>
-        <td class="last">${lastTxt ? 'last: '+lastTxt : ''}</td>
-        <td class="set-actions"><button class="btn tiny" data-action="del">−</button></td>
-      `;
-      tr.querySelectorAll('input').forEach(inp => {
-        inp.addEventListener('change', () => {
-          const f = inp.dataset.f;
-          set[f] = (inp.type === 'checkbox') ? inp.checked : inp.value;
-          saveProfileData();
-          renderWorkout();
-          renderSummary();
-        });
-      });
-      tr.querySelector('[data-action="del"]').addEventListener('click', () => {
-        if (entry.sets.length <= 1) { toast('Need at least 1 set'); return; }
-        entry.sets.splice(sIdx, 1); saveProfileData(); renderAll();
-      });
-      tbody.appendChild(tr);
-    });
-    tbl.appendChild(tbody);
-    card.appendChild(tbl);
-
-    /* ADD SET */
     const addBtn = document.createElement('button');
     addBtn.className = 'btn tiny'; addBtn.textContent = '+ add set';
     addBtn.style.marginTop = '6px';
-    addBtn.addEventListener('click', () => {
-      entry.sets.push({w:'',r:'',rpe:'',done:false}); saveProfileData(); renderAll();
-    });
+    addBtn.addEventListener('click', () => { entry.sets.push({w:'',r:'',rpe:'',done:false}); saveProfileData(); renderAll(); });
     card.appendChild(addBtn);
+    return card;
+  }
 
+  /* ---- render custom (extra) exercises ---- */
+  function buildExtraCard(ex, id) {
+    const k = extraExKey(state.week, state.day, id);
+    const entry = getOrCreateTodayLogByKey(k, targetSetsCount(ex.sets));
+    const last = getLastEntryByKey(k);
+    const allDone = entry.sets.length > 0 && entry.sets.every(s => s.done);
+
+    const card = document.createElement('div');
+    card.className = 'card' + (allDone ? ' done' : '');
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    head.appendChild(makeDragHandle());
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'ex-title';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'ex-name';
+    nameEl.textContent = ex.name;
+    const customTag = document.createElement('span');
+    customTag.className = 'tag';
+    customTag.textContent = 'custom';
+    titleWrap.appendChild(nameEl);
+    titleWrap.appendChild(customTag);
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const editBtn = document.createElement('button');
+    editBtn.className = 'btn tiny'; editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => card.querySelector('.editor').classList.toggle('open'));
+    actions.appendChild(editBtn);
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'btn tiny danger'; removeBtn.textContent = 'Remove';
+    removeBtn.addEventListener('click', () => {
+      if (!confirm(`Remove "${ex.name}" from this day?`)) return;
+      state.data.extraExercises[dayK] = (state.data.extraExercises[dayK] || []).filter(e => e.id !== id);
+      if (state.data.extraExercises[dayK].length === 0) delete state.data.extraExercises[dayK];
+      if (state.data.exerciseOrder[dayK]) {
+        state.data.exerciseOrder[dayK] = state.data.exerciseOrder[dayK].filter(s => s !== `X:${id}`);
+        if (state.data.exerciseOrder[dayK].length === 0) delete state.data.exerciseOrder[dayK];
+      }
+      delete state.data.log[k];
+      saveProfileData(); renderAll(); toast('Exercise removed');
+    });
+    actions.appendChild(removeBtn);
+    head.appendChild(titleWrap);
+    head.appendChild(actions);
+    card.appendChild(head);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML = `<b>${ex.sets}</b> working sets × <b>${ex.reps}</b> reps · RPE <b>${ex.rpe}</b> · rest <b>${ex.rest}</b> · warm-up <b>${ex.warmup || '0'}</b>`;
+    card.appendChild(meta);
+
+    if (ex.notes) {
+      const n = document.createElement('div');
+      n.className = 'notes';
+      n.textContent = ex.notes;
+      card.appendChild(n);
+    }
+
+    const editor = document.createElement('div');
+    editor.className = 'editor';
+    editor.innerHTML = `
+      <div class="grid">
+        <label>Working sets <input type="text" data-f="sets" value="${escapeAttr(ex.sets)}"></label>
+        <label>Reps <input type="text" data-f="reps" value="${escapeAttr(ex.reps)}"></label>
+        <label>RPE <input type="text" data-f="rpe" value="${escapeAttr(ex.rpe)}"></label>
+        <label>Rest <input type="text" data-f="rest" value="${escapeAttr(ex.rest)}"></label>
+        <label>Warm-up <input type="text" data-f="warmup" value="${escapeAttr(ex.warmup||'')}"></label>
+      </div>
+      <label style="display:block; margin-top:8px;">Notes <textarea data-f="notes">${escapeAttr(ex.notes||'')}</textarea></label>
+      <div class="row-top" style="margin-top:8px;">
+        <button class="btn tiny primary" data-action="save-edit">Save changes</button>
+      </div>
+    `;
+    editor.querySelector('[data-action="save-edit"]').addEventListener('click', () => {
+      editor.querySelectorAll('[data-f]').forEach(inp => { ex[inp.dataset.f] = inp.value.trim(); });
+      const idx2 = (state.data.extraExercises[dayK] || []).findIndex(e => e.id === id);
+      if (idx2 !== -1) state.data.extraExercises[dayK][idx2] = ex;
+      const newTarget = targetSetsCount(ex.sets);
+      while (entry.sets.length < newTarget) entry.sets.push({w:'',r:'',rpe:'',done:false});
+      while (entry.sets.length > newTarget) entry.sets.pop();
+      saveProfileData(); renderAll(); toast('Saved');
+    });
+    card.appendChild(editor);
+    card.appendChild(buildSetsTable(entry, last, () => { renderWorkout(); renderSummary(); }));
+
+    const addSetBtn = document.createElement('button');
+    addSetBtn.className = 'btn tiny'; addSetBtn.textContent = '+ add set';
+    addSetBtn.style.marginTop = '6px';
+    addSetBtn.addEventListener('click', () => { entry.sets.push({w:'',r:'',rpe:'',done:false}); saveProfileData(); renderAll(); });
+    card.appendChild(addSetBtn);
+    return card;
+  }
+
+  /* ---- render all exercises in order ---- */
+  orderedItems.forEach(itemId => {
+    let card;
+    if (itemId.startsWith('E')) {
+      card = buildProgCard(parseInt(itemId.slice(1)));
+    } else {
+      const id = itemId.slice(2);
+      const ex = extras.find(e => e.id === id);
+      if (!ex) return;
+      card = buildExtraCard(ex, id);
+    }
+    card.dataset.itemId = itemId;
+    card.setAttribute('draggable', 'true');
     main.appendChild(card);
+  });
+
+  /* ====== Add Exercise button + inline form ====== */
+  const addExSection = document.createElement('div');
+  addExSection.style.marginTop = '10px';
+
+  const addExBtn = document.createElement('button');
+  addExBtn.className = 'btn';
+  addExBtn.textContent = '+ Add Exercise';
+  addExBtn.style.cssText = 'width:100%; padding:10px; font-size:14px;';
+
+  const addExForm = document.createElement('div');
+  addExForm.className = 'editor';
+  addExForm.style.display = 'none';
+  addExForm.style.marginTop = '8px';
+  addExForm.innerHTML = `
+    <div class="grid">
+      <label>Exercise name <input type="text" class="new-ex-name" placeholder="e.g. Pull-ups"></label>
+      <label>Working sets <input type="text" class="new-ex-sets" value="3"></label>
+      <label>Reps <input type="text" class="new-ex-reps" value="8-10"></label>
+      <label>RPE <input type="text" class="new-ex-rpe" value="8"></label>
+      <label>Rest <input type="text" class="new-ex-rest" value="~2 min"></label>
+      <label>Warm-up <input type="text" class="new-ex-warmup" value="0"></label>
+    </div>
+    <label style="display:block; margin-top:8px;">Notes <textarea class="new-ex-notes" placeholder="Optional coaching notes..."></textarea></label>
+    <div class="row-top" style="margin-top:8px;">
+      <button class="btn tiny primary new-ex-save">Add Exercise</button>
+      <button class="btn tiny new-ex-cancel">Cancel</button>
+    </div>
+  `;
+
+  addExBtn.addEventListener('click', () => {
+    const open = addExForm.style.display !== 'none';
+    addExForm.style.display = open ? 'none' : 'block';
+    if (!open) addExForm.querySelector('.new-ex-name').focus();
+  });
+  addExForm.querySelector('.new-ex-cancel').addEventListener('click', () => { addExForm.style.display = 'none'; });
+  addExForm.querySelector('.new-ex-save').addEventListener('click', () => {
+    const name = addExForm.querySelector('.new-ex-name').value.trim();
+    if (!name) { toast('Exercise name is required'); return; }
+    const id = genId();
+    const newEx = {
+      id,
+      name,
+      sets:   addExForm.querySelector('.new-ex-sets').value.trim() || '3',
+      reps:   addExForm.querySelector('.new-ex-reps').value.trim() || '8-10',
+      rpe:    addExForm.querySelector('.new-ex-rpe').value.trim() || '8',
+      rest:   addExForm.querySelector('.new-ex-rest').value.trim() || '~2 min',
+      warmup: addExForm.querySelector('.new-ex-warmup').value.trim() || '0',
+      notes:  addExForm.querySelector('.new-ex-notes').value.trim(),
+    };
+    if (!state.data.extraExercises[dayK]) state.data.extraExercises[dayK] = [];
+    state.data.extraExercises[dayK].push(newEx);
+    // Append to stored order (or initialise it from current default)
+    if (!state.data.exerciseOrder[dayK]) state.data.exerciseOrder[dayK] = getOrderedItems(state.week, state.day);
+    state.data.exerciseOrder[dayK].push(`X:${id}`);
+    saveProfileData(); renderAll(); toast(`"${name}" added`);
+  });
+
+  addExSection.appendChild(addExBtn);
+  addExSection.appendChild(addExForm);
+  main.appendChild(addExSection);
+
+  /* ====== Drag-and-drop reordering ====== */
+  let dragSrcId = null;
+  let dropTarget = null;
+
+  main.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('[data-item-id]');
+    if (!card) return;
+    dragSrcId = card.dataset.itemId;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragSrcId);
+    setTimeout(() => card.classList.add('is-dragging'), 0);
+  });
+
+  main.addEventListener('dragend', () => {
+    main.querySelectorAll('.is-dragging, .drop-above, .drop-below').forEach(el => {
+      el.classList.remove('is-dragging', 'drop-above', 'drop-below');
+    });
+    dragSrcId = null;
+    dropTarget = null;
+  });
+
+  main.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const card = e.target.closest('[data-item-id]');
+    if (!card || card.dataset.itemId === dragSrcId) return;
+    main.querySelectorAll('.drop-above, .drop-below').forEach(el => el.classList.remove('drop-above', 'drop-below'));
+    const rect = card.getBoundingClientRect();
+    const above = e.clientY < rect.top + rect.height / 2;
+    card.classList.add(above ? 'drop-above' : 'drop-below');
+    dropTarget = { id: card.dataset.itemId, above };
+  });
+
+  main.addEventListener('dragleave', (e) => {
+    if (!main.contains(e.relatedTarget)) {
+      main.querySelectorAll('.drop-above, .drop-below').forEach(el => el.classList.remove('drop-above', 'drop-below'));
+      dropTarget = null;
+    }
+  });
+
+  main.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (!dragSrcId || !dropTarget || dragSrcId === dropTarget.id) return;
+    let order = getOrderedItems(state.week, state.day);
+    const srcIdx = order.indexOf(dragSrcId);
+    if (srcIdx === -1) return;
+    order.splice(srcIdx, 1);
+    const tgtIdx = order.indexOf(dropTarget.id);
+    if (tgtIdx === -1) return;
+    order.splice(dropTarget.above ? tgtIdx : tgtIdx + 1, 0, dragSrcId);
+    state.data.exerciseOrder[dayK] = order;
+    saveProfileData();
+    renderAll();
   });
 }
 
@@ -445,16 +732,28 @@ function renderSummary() {
     total += e.sets.length;
     done += e.sets.filter(s => s.done).length;
   });
+  // Include extra exercises
+  const dayK = `W${state.week}.D${state.day}`;
+  (state.data.extraExercises[dayK] || []).forEach(ex => {
+    const e = getOrCreateTodayLogByKey(extraExKey(state.week, state.day, ex.id), targetSetsCount(ex.sets));
+    total += e.sets.length;
+    done += e.sets.filter(s => s.done).length;
+  });
   document.getElementById('completionLabel').textContent = `${done} of ${total} sets logged`;
   document.getElementById('completionFill').style.width = total ? (done/total*100).toFixed(0)+'%' : '0%';
 
-  // Total sets logged this week (all days)
+  // Total sets logged this week (all days, including extras)
   let weekDone = 0;
   PROGRAM[state.week-1].days.forEach((d, di) => {
     d.exercises.forEach((_, idx) => {
       const k = exKey(state.week, di, idx);
       const log = state.data.log[k] || [];
       log.forEach(en => weekDone += en.sets.filter(s => s.done).length);
+    });
+    const dk = `W${state.week}.D${di}`;
+    (state.data.extraExercises[dk] || []).forEach(ex => {
+      const k = extraExKey(state.week, di, ex.id);
+      (state.data.log[k] || []).forEach(en => weekDone += en.sets.filter(s => s.done).length);
     });
   });
   document.getElementById('weekStats').textContent = weekDone;
@@ -475,6 +774,18 @@ function renderChartPicker() {
       });
     });
   }
+  // Include custom exercise names
+  Object.values(state.data.extraExercises || {}).forEach(arr => {
+    arr.forEach(ex => {
+      if (!seen.has(ex.name)) {
+        seen.add(ex.name);
+        const o = document.createElement('option');
+        o.value = ex.name; o.textContent = ex.name + ' (custom)';
+        pick.appendChild(o);
+      }
+    });
+  });
+
   // Default to the first exercise of today's day
   const todayFirst = getExercise(state.week, state.day, 0).name;
   if (state.chartKey && Array.from(pick.options).some(o => o.value === state.chartKey)) {
@@ -503,6 +814,22 @@ function renderChart() {
       });
     });
   }
+  // Include extra exercise log data
+  Object.entries(state.data.extraExercises || {}).forEach(([dk, arr]) => {
+    const parts = dk.match(/W(\d+)\.D(\d+)/);
+    if (!parts) return;
+    const w = +parts[1], di = +parts[2];
+    arr.forEach(ex => {
+      if (ex.name !== state.chartKey) return;
+      const k = extraExKey(w, di, ex.id);
+      (state.data.log[k] || []).forEach(en => {
+        let topWeight = 0;
+        en.sets.forEach(s => { if (s.done && +s.w) topWeight = Math.max(topWeight, +s.w); });
+        if (topWeight) series.push({ date: en.date, weight: topWeight });
+      });
+    });
+  });
+
   // Sort and dedupe to one point per date (max)
   const byDate = {};
   series.forEach(p => { byDate[p.date] = Math.max(byDate[p.date] || 0, p.weight); });
@@ -575,6 +902,12 @@ document.getElementById('resetDayBtn').addEventListener('click', () => {
   const day = PROGRAM[state.week-1].days[state.day];
   day.exercises.forEach((_, idx) => {
     const k = exKey(state.week, state.day, idx);
+    state.data.log[k] = (state.data.log[k] || []).filter(e => e.date !== todayStr());
+    if (state.data.log[k].length === 0) delete state.data.log[k];
+  });
+  const dk = `W${state.week}.D${state.day}`;
+  (state.data.extraExercises[dk] || []).forEach(ex => {
+    const k = extraExKey(state.week, state.day, ex.id);
     state.data.log[k] = (state.data.log[k] || []).filter(e => e.date !== todayStr());
     if (state.data.log[k].length === 0) delete state.data.log[k];
   });
