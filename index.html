@@ -10,20 +10,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Essentials 3x — Adrian &amp; Shiro</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<title>Essentials 3x</title>
 <style>
-:root { color-scheme: light; --bg:#f7f7f5; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#0d9488; --accent-soft:#ccfbf1; --danger:#dc2626; --warn:#f59e0b; --done:#10b981; --adrian:#2563eb; --shiro:#db2777; }
+:root { color-scheme: light; --bg:#f7f7f5; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --accent-soft:#dbeafe; --danger:#dc2626; --warn:#f59e0b; --done:#10b981; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size:14px; line-height:1.4; }
 .app { max-width:1100px; margin:0 auto; padding:14px 14px 60px; }
 header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
 h1 { margin:0; font-size:18px; font-weight:600; }
 h1 .sub { color:var(--muted); font-weight:400; font-size:13px; margin-left:6px; }
-.profile-switch { display:flex; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:3px; }
-.profile-switch button { border:0; background:transparent; padding:6px 14px; border-radius:999px; cursor:pointer; font-weight:600; color:var(--muted); }
-.profile-switch button.active[data-profile="adrian"] { background:var(--adrian); color:#fff; }
-.profile-switch button.active[data-profile="shiro"] { background:var(--shiro); color:#fff; }
+#profileNameBtn { font:inherit; font-size:14px; font-weight:600; background:var(--card); border:1px solid var(--line); border-radius:999px; cursor:pointer; padding:6px 16px; color:var(--ink); transition:border-color .15s; }
+#profileNameBtn:hover { border-color:var(--accent); }
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10000; display:flex; align-items:center; justify-content:center; }
+.modal-box { background:var(--card); border-radius:16px; padding:24px 28px; max-width:360px; width:90%; box-shadow:0 8px 32px rgba(0,0,0,.18); }
+.modal-title { margin:0 0 6px; font-size:20px; font-weight:700; }
+.modal-desc { margin:0 0 18px; color:var(--muted); font-size:13px; }
+.modal-field { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:16px; }
+.modal-field input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:15px; color:var(--ink); }
+.modal-label-sm { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:8px; display:block; }
+.color-opts { display:flex; gap:8px; margin-bottom:20px; }
+.color-opt { flex:1; padding:10px; border:2px solid var(--line); border-radius:10px; font:inherit; font-weight:600; cursor:pointer; background:#fff; transition:border-color .15s, background .15s; }
+.color-opt[data-color="blue"] { color:#2563eb; }
+.color-opt[data-color="pink"] { color:#db2777; }
+.color-opt.selected[data-color="blue"] { border-color:#2563eb; background:#dbeafe; }
+.color-opt.selected[data-color="pink"] { border-color:#db2777; background:#fce7f3; }
+.deleted-panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-top:10px; }
+.deleted-panel summary { cursor:pointer; font-weight:600; color:var(--muted); font-size:13px; }
+.deleted-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
+.deleted-item:last-child { border-bottom:none; }
 nav.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:14px; }
 .week-nav, .day-tabs { display:flex; gap:6px; align-items:center; }
 .week-nav select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
@@ -63,16 +77,12 @@ nav.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justif
 .set-num { color:var(--muted); width:30px; }
 .set-actions { display:flex; gap:4px; }
 .last { color:var(--muted); font-size:11px; padding-left:8px; }
-.summary { margin-top:14px; display:grid; gap:10px; grid-template-columns: 1fr 2fr; align-items:start; }
-@media (max-width:720px) { .summary { grid-template-columns: 1fr; } }
+.summary { margin-top:14px; }
 .summary .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
 .completion-bar { height:10px; background:#f3f4f6; border-radius:999px; overflow:hidden; margin-top:8px; }
 .completion-bar > span { display:block; height:100%; background:var(--accent); width:0%; transition:width .25s; }
-.chart-wrap { position:relative; height:220px; }
-.chart-wrap canvas { width:100% !important; height:100% !important; }
-.chart-pick { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
-.chart-pick select { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; max-width:100%; }
-footer { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin-top:18px; padding:12px; border-top:1px solid var(--line); }
+.btn-icon { width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; border:1px solid transparent; border-radius:6px; background:transparent; cursor:pointer; color:var(--muted); padding:0; flex-shrink:0; transition:color .15s, background .15s, border-color .15s; }
+.btn-icon:hover { color:var(--danger); background:#fff5f5; border-color:#fecaca; }
 .muted { color:var(--muted); font-size:12px; }
 .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; background:#f3f4f6; padding:1px 5px; border-radius:4px; border:1px solid var(--line); }
 details.help { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-bottom:12px; }
@@ -94,20 +104,17 @@ details.help p { margin:6px 0; color:var(--muted); font-size:13px; }
 <body>
 <div class="app">
   <header>
-    <h1>Essentials 3x <span class="sub">— Adrian &amp; Shiro</span></h1>
-    <div class="profile-switch" id="profileSwitch">
-      <button data-profile="adrian">Adrian</button>
-      <button data-profile="shiro">Shiro</button>
-    </div>
+    <h1>Essentials 3x</h1>
+    <button id="profileNameBtn" title="Edit profile">...</button>
   </header>
 
   <details class="help">
     <summary>How to use this tracker</summary>
-    <p><b>Pick your profile</b> at the top right — Adrian and Shiro have totally separate logs and customizations stored on this device.</p>
+    <p><b>Your profile</b> (name and accent color) is shown at the top right — click it to edit. All data is stored locally on this device.</p>
     <p><b>Log each set</b> by typing weight, actual reps, and RPE. Tick the row when you finish the set. The card turns green when every set is done.</p>
     <p><b>Swap an exercise</b> using the dropdown next to its name (uses the program's substitution options, or pick "Custom…" to type your own). Click <span class="kbd">Edit</span> to change sets/reps/rest/notes. A yellow <span class="modified">modified</span> tag will appear so you know it differs from the program.</p>
     <p><b>Last performance</b> for each set is shown faintly to the right — beat it for progressive overload.</p>
-    <p>Use <span class="kbd">Export</span> to back up your log, or to send to the other person.</p>
+    <p>Your data is stored locally in your browser. Use your browser's dev tools or the export option (if available) to back up.</p>
   </details>
 
   <nav class="toolbar">
@@ -126,61 +133,71 @@ details.help p { margin:6px 0; color:var(--muted); font-size:13px; }
       <h3 style="margin:0 0 6px">Today's progress</h3>
       <div id="completionLabel" class="muted">0 of 0 sets logged</div>
       <div class="completion-bar"><span id="completionFill"></span></div>
-      <div style="margin-top:14px">
-        <div class="muted">Total sets logged this week:</div>
-        <div id="weekStats" style="font-size:18px; font-weight:600; margin-top:2px;">0</div>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="chart-pick">
-        <span class="muted">Progress chart for:</span>
-        <select id="chartPick"></select>
-      </div>
-      <div class="chart-wrap"><canvas id="chart"></canvas></div>
     </div>
   </section>
-
-  <footer>
-    <div class="actions">
-      <button class="btn" id="exportBtn">Export JSON</button>
-      <button class="btn" id="importBtn">Import JSON</button>
-      <input type="file" id="importFile" accept="application/json" hidden>
-    </div>
-    <div class="actions">
-      <button class="btn danger" id="resetDayBtn">Reset today's log</button>
-      <button class="btn danger" id="resetAllBtn">Reset profile</button>
-    </div>
-  </footer>
 </div>
 
+<div id="profileModal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h2 class="modal-title" id="profileModalTitle">Welcome!</h2>
+    <p class="modal-desc">Set your name and pick an accent color. You can change this any time.</p>
+    <div class="modal-field">
+      <label for="profileNameInput">Your name</label>
+      <input type="text" id="profileNameInput" placeholder="e.g. Adrian" autocomplete="off" maxlength="40">
+    </div>
+    <span class="modal-label-sm">Accent color</span>
+    <div class="color-opts">
+      <button class="color-opt" data-color="blue">Blue</button>
+      <button class="color-opt" data-color="pink">Pink</button>
+    </div>
+    <button class="btn primary" id="profileSaveBtn" style="width:100%; padding:10px;">Save</button>
+  </div>
+</div>
 <div id="toast" class="toast"></div>
 
 <script>const PROGRAM = [{"week":1,"days":[{"name":"Full Body","exercises":[{"name":"Hack Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Hack Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Incline DB Press","warmup":"2","sets":"2","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"Incline Machine Press","sub2":"Incline Smith Machine Press","notes":"Sink the dumbbells as low as you comfortably can"},{"name":"Seated Hamstring Curl","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Do seated if available. Otherwise do Lying Leg Curl or Nordic Ham Curl."},{"name":"T-Bar Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~1.5 min","sub1":"Helms DB Row","sub2":"Chest-Supported Machine Row","notes":"Squeeze your shoulder blades at the top, control the weight"},{"name":"DB Bicep Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"EZ-Bar Curl","sub2":"Cable EZ-Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Palms start neutral at the bottom and supinate (palms up) as you curl. Do both arms at the same time."},{"name":"DB Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Lateral Raise","sub2":"Machine Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Raise the dumbbells \"out\" not \"up\", mind muscle connection with middle fibers"},{"name":"Cable Crunch","warmup":"0","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-weighted Crunch","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Round your back as you crunch"}]},{"name":"Upper","exercises":[{"name":"Flat DB Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Flat DB Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on mind-muscle connection with pecs. Drop the weight back and focus on stretch and squeeze!"},{"name":"2-Grip Lat Pulldown","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Pull-up","sub2":"Machine Pulldown","notes":"Do first set wide overhand (1.5x shoulder width), second set underhand (1x shoulder width)"},{"name":"Seated DB Shoulder Press","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Standing DB Arnold Press","notes":"Bring the dumbbells all the way down, keep your torso upright"},{"name":"Seated Cable Row","warmup":"1","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Incline Chest-supported DB Row","sub2":"Chest-Supported T-Bar Row","notes":"Focus on squeezing your shoulder blades together, drive your elbows down and back. Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"A1: EZ Bar Skull Crusher","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Overhead Cable Triceps Extension","sub2":"DB French Press","notes":"Arc the bar behind your head, constant tension on triceps"},{"name":"A2: EZ Bar Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"DB Curl","sub2":"Cable EZ Curl","notes":"Arc the bar \"out\" not \"up\", focus on squeezing your biceps"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"DB Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"Leg Press","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"DB Walking Lunge","notes":"Medium width feet placement on the platform, don't allow your lower back to round"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"DB Step-Up","sub2":"Goblet Squat","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Seated Calf Raise","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Cable Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-Weighted Crunch","notes":"Round your back as you crunch"}]}]},{"week":2,"days":[{"name":"Full Body","exercises":[{"name":"Hack Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Hack Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Incline DB Press","warmup":"2","sets":"2","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"Incline Machine Press","sub2":"Incline Smith Machine Press","notes":"Sink the dumbbells as low as you comfortably can"},{"name":"Seated Hamstring Curl","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Do seated if available. Otherwise do Lying Leg Curl or Nordic Ham Curl."},{"name":"T-Bar Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~1.5 min","sub1":"Helms DB Row","sub2":"Chest-Supported Machine Row","notes":"Squeeze your shoulder blades at the top, control the weight"},{"name":"DB Bicep Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"EZ-Bar Curl","sub2":"Cable EZ-Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Palms start neutral at the bottom and supinate (palms up) as you curl. Do both arms at the same time."},{"name":"DB Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Lateral Raise","sub2":"Machine Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Raise the dumbbells \"out\" not \"up\", mind muscle connection with middle fibers"},{"name":"Cable Crunch","warmup":"0","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-weighted Crunch","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Round your back as you crunch"}]},{"name":"Upper","exercises":[{"name":"Flat DB Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Flat DB Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on mind-muscle connection with pecs. Drop the weight back and focus on stretch and squeeze!"},{"name":"2-Grip Lat Pulldown","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Pull-up","sub2":"Machine Pulldown","notes":"Do first set wide overhand (1.5x shoulder width), second set underhand (1x shoulder width)"},{"name":"Seated DB Shoulder Press","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Standing DB Arnold Press","notes":"Bring the dumbbells all the way down, keep your torso upright"},{"name":"Seated Cable Row","warmup":"1","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Incline Chest-supported DB Row","sub2":"Chest-Supported T-Bar Row","notes":"Focus on squeezing your shoulder blades together, drive your elbows down and back. Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"A1: EZ Bar Skull Crusher","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Overhead Cable Triceps Extension","sub2":"DB French Press","notes":"Arc the bar behind your head, constant tension on triceps"},{"name":"A2: EZ Bar Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"DB Curl","sub2":"Cable EZ Curl","notes":"Arc the bar \"out\" not \"up\", focus on squeezing your biceps"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"DB Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"Leg Press","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"DB Walking Lunge","notes":"Medium width feet placement on the platform, don't allow your lower back to round"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"DB Step-Up","sub2":"Goblet Squat","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Seated Calf Raise","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Cable Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-Weighted Crunch","notes":"Round your back as you crunch"}]}]},{"week":3,"days":[{"name":"Full Body","exercises":[{"name":"Hack Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Hack Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Incline DB Press","warmup":"2","sets":"2","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"Incline Machine Press","sub2":"Incline Smith Machine Press","notes":"Sink the dumbbells as low as you comfortably can"},{"name":"Seated Hamstring Curl","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Do seated if available. Otherwise do Lying Leg Curl or Nordic Ham Curl."},{"name":"T-Bar Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~1.5 min","sub1":"Helms DB Row","sub2":"Chest-Supported Machine Row","notes":"Squeeze your shoulder blades at the top, control the weight"},{"name":"DB Bicep Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"EZ-Bar Curl","sub2":"Cable EZ-Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Palms start neutral at the bottom and supinate (palms up) as you curl. Do both arms at the same time."},{"name":"DB Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Lateral Raise","sub2":"Machine Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Raise the dumbbells \"out\" not \"up\", mind muscle connection with middle fibers"},{"name":"Cable Crunch","warmup":"0","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-weighted Crunch","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Round your back as you crunch"}]},{"name":"Upper","exercises":[{"name":"Flat DB Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Flat DB Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on mind-muscle connection with pecs. Drop the weight back and focus on stretch and squeeze!"},{"name":"2-Grip Lat Pulldown","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Pull-up","sub2":"Machine Pulldown","notes":"Do first set wide overhand (1.5x shoulder width), second set underhand (1x shoulder width)"},{"name":"Seated DB Shoulder Press","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Standing DB Arnold Press","notes":"Bring the dumbbells all the way down, keep your torso upright"},{"name":"Seated Cable Row","warmup":"1","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Incline Chest-supported DB Row","sub2":"Chest-Supported T-Bar Row","notes":"Focus on squeezing your shoulder blades together, drive your elbows down and back. Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"A1: EZ Bar Skull Crusher","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Overhead Cable Triceps Extension","sub2":"DB French Press","notes":"Arc the bar behind your head, constant tension on triceps"},{"name":"A2: EZ Bar Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"DB Curl","sub2":"Cable EZ Curl","notes":"Arc the bar \"out\" not \"up\", focus on squeezing your biceps"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"DB Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"Leg Press","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"DB Walking Lunge","notes":"Medium width feet placement on the platform, don't allow your lower back to round"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"DB Step-Up","sub2":"Goblet Squat","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Seated Calf Raise","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Cable Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-Weighted Crunch","notes":"Round your back as you crunch"}]}]},{"week":4,"days":[{"name":"Full Body","exercises":[{"name":"Hack Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Hack Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Incline DB Press","warmup":"2","sets":"2","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"Incline Machine Press","sub2":"Incline Smith Machine Press","notes":"Sink the dumbbells as low as you comfortably can"},{"name":"Seated Hamstring Curl","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Do seated if available. Otherwise do Lying Leg Curl or Nordic Ham Curl."},{"name":"T-Bar Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~1.5 min","sub1":"Helms DB Row","sub2":"Chest-Supported Machine Row","notes":"Squeeze your shoulder blades at the top, control the weight"},{"name":"DB Bicep Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"EZ-Bar Curl","sub2":"Cable EZ-Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Palms start neutral at the bottom and supinate (palms up) as you curl. Do both arms at the same time."},{"name":"DB Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Lateral Raise","sub2":"Machine Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Raise the dumbbells \"out\" not \"up\", mind muscle connection with middle fibers"},{"name":"Cable Crunch","warmup":"0","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-weighted Crunch","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Round your back as you crunch"}]},{"name":"Upper","exercises":[{"name":"Flat DB Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Flat DB Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Weighted Dip","notes":"Focus on mind-muscle connection with pecs. Drop the weight back and focus on stretch and squeeze!"},{"name":"2-Grip Lat Pulldown","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Pull-up","sub2":"Machine Pulldown","notes":"Do first set wide overhand (1.5x shoulder width), second set underhand (1x shoulder width)"},{"name":"Seated DB Shoulder Press","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Standing DB Arnold Press","notes":"Bring the dumbbells all the way down, keep your torso upright"},{"name":"Seated Cable Row","warmup":"1","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Incline Chest-supported DB Row","sub2":"Chest-Supported T-Bar Row","notes":"Focus on squeezing your shoulder blades together, drive your elbows down and back. Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"A1: EZ Bar Skull Crusher","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Overhead Cable Triceps Extension","sub2":"DB French Press","notes":"Arc the bar behind your head, constant tension on triceps"},{"name":"A2: EZ Bar Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"DB Curl","sub2":"Cable EZ Curl","notes":"Arc the bar \"out\" not \"up\", focus on squeezing your biceps"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"DB Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"Leg Press","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"DB Walking Lunge","notes":"Medium width feet placement on the platform, don't allow your lower back to round"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"DB Step-Up","sub2":"Goblet Squat","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Seated Calf Raise","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Cable Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Machine Crunch","sub2":"Plate-Weighted Crunch","notes":"Round your back as you crunch"}]}]},{"week":5,"days":[{"name":"Full Body","exercises":[{"name":"Incline Machine Press","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Incline Smith Machine Press","sub2":"Incline DB Press","notes":"45\u00b0 incline, focus on squeezing your chest"},{"name":"Single-Leg Leg Press (Heavy)","warmup":"2-3","sets":"1","reps":"6-8 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Single-Leg Leg Press (Back off)","warmup":"0","sets":"1","reps":"10-12 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Pendlay Row","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"T-Bar Row","sub2":"Seated Cable Row","notes":"Initiate the movement by squeezing your shoulder blades together, pull to your lower chest, avoid using momentum"},{"name":"Glute-Ham Raise","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Keep your hips straight, do Nordic ham curls if no GHR machine"},{"name":"Spider Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Preacher Curl","sub2":"Bayesian Cable Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Brace your chest against an incline bench, curl with your elbows slightly in front of you"},{"name":"Cable Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Lateral Raise","sub2":"DB Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Lean away from the cable. Focus on squeezing your delts."},{"name":"Hanging Leg Raise","warmup":"0","sets":"1","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Roman Chair Crunch","sub2":"Reverse Crunch","notes":"Knees to chest, controlled reps, straighten legs more to increase difficulty"}]},{"name":"Upper","exercises":[{"name":"2-Grip Pullup","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Pulldown","sub2":"2-Grip Lat Pulldown","notes":"First set 1.5x shoulder width grip. Second set 1.0x shoulder width grip"},{"name":"Weighted Dip (Heavy)","warmup":"2-3","sets":"1","reps":"6-8","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Weighted Dip (Back off)","warmup":"0","sets":"1","reps":"10-12","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Incline Chest-Supported DB Row","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Seated Cable Row","notes":"Keep elbows at ~30\u00b0 angle from torso. Pull the weight towards your navel"},{"name":"Standing DB Arnold Press","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"A1: DB Incline Curl","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Cable EZ Curl","sub2":"EZ Bar Curl","notes":"Brace upper back against bench, 45 degree incline, keep shoulders back as you curl"},{"name":"A2: DB French Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"~1.5 min","sub1":"Overhead Cable Triceps Extension","sub2":"EZ Bar Skull Crusher","notes":"Can perform seated or standing. Press the dumbbell straight up and down behind your head."}]},{"name":"Lower","exercises":[{"name":"DB Bulgarian Split Squat","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"Leg Press","notes":"Start with your weaker leg. Squat deep"},{"name":"DB Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Emphasize the stretch in your hamstrings, prevent your lower back from rounding"},{"name":"Goblet Squat","warmup":"1","sets":"1","reps":"12-15","rpe":"9-10","rest":"~1.5 min","sub1":"Leg Extension","sub2":"Step-Up","notes":"Hold the dumbbell underneath your chin, sit back and down, push your knees out laterally"},{"name":"A1: Leg Press Toe Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Seated Calf Raise","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Machine Crunch","warmup":"1","sets":"2","reps":"10-12","rpe":"1-10","rest":"~1.5 min","sub1":"Plate-Weighted Crunch","sub2":"Cable Crunch","notes":"Squeeze your abs to move the weight, don't use your arms to help"}]}]},{"week":6,"days":[{"name":"Full Body","exercises":[{"name":"Incline Machine Press","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Incline Smith Machine Press","sub2":"Incline DB Press","notes":"45\u00b0 incline, focus on squeezing your chest"},{"name":"Single-Leg Leg Press (Heavy)","warmup":"2-3","sets":"1","reps":"6-8 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Single-Leg Leg Press (Back off)","warmup":"0","sets":"1","reps":"10-12 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Pendlay Row","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"T-Bar Row","sub2":"Seated Cable Row","notes":"Initiate the movement by squeezing your shoulder blades together, pull to your lower chest, avoid using momentum"},{"name":"Glute-Ham Raise","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Keep your hips straight, do Nordic ham curls if no GHR machine"},{"name":"Spider Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Preacher Curl","sub2":"Bayesian Cable Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Brace your chest against an incline bench, curl with your elbows slightly in front of you"},{"name":"Cable Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Lateral Raise","sub2":"DB Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Lean away from the cable. Focus on squeezing your delts."},{"name":"Hanging Leg Raise","warmup":"0","sets":"1","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Roman Chair Crunch","sub2":"Reverse Crunch","notes":"Knees to chest, controlled reps, straighten legs more to increase difficulty"}]},{"name":"Upper","exercises":[{"name":"2-Grip Pullup","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Pulldown","sub2":"2-Grip Lat Pulldown","notes":"First set 1.5x shoulder width grip. Second set 1.0x shoulder width grip"},{"name":"Weighted Dip (Heavy)","warmup":"2-3","sets":"1","reps":"6-8","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Weighted Dip (Back off)","warmup":"0","sets":"1","reps":"10-12","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Incline Chest-Supported DB Row","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Seated Cable Row","notes":"Keep elbows at ~30\u00b0 angle from torso. Pull the weight towards your navel"},{"name":"Standing DB Arnold Press","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"A1: DB Incline Curl","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Cable EZ Curl","sub2":"EZ Bar Curl","notes":"Brace upper back against bench, 45 degree incline, keep shoulders back as you curl"},{"name":"A2: DB French Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"~1.5 min","sub1":"Overhead Cable Triceps Extension","sub2":"EZ Bar Skull Crusher","notes":"Can perform seated or standing. Press the dumbbell straight up and down behind your head."}]},{"name":"Lower","exercises":[{"name":"DB Bulgarian Split Squat","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"Leg Press","notes":"Start with your weaker leg. Squat deep"},{"name":"DB Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Emphasize the stretch in your hamstrings, prevent your lower back from rounding"},{"name":"Goblet Squat","warmup":"1","sets":"1","reps":"12-15","rpe":"9-10","rest":"~1.5 min","sub1":"Leg Extension","sub2":"Step-Up","notes":"Hold the dumbbell underneath your chin, sit back and down, push your knees out laterally"},{"name":"A1: Leg Press Toe Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Seated Calf Raise","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Machine Crunch","warmup":"1","sets":"2","reps":"10-12","rpe":"1-10","rest":"~1.5 min","sub1":"Plate-Weighted Crunch","sub2":"Cable Crunch","notes":"Squeeze your abs to move the weight, don't use your arms to help"}]}]},{"week":7,"days":[{"name":"Full Body","exercises":[{"name":"Incline Machine Press","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Incline Smith Machine Press","sub2":"Incline DB Press","notes":"45\u00b0 incline, focus on squeezing your chest"},{"name":"Single-Leg Leg Press (Heavy)","warmup":"2-3","sets":"1","reps":"6-8 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Single-Leg Leg Press (Back off)","warmup":"0","sets":"1","reps":"10-12 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Pendlay Row","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"T-Bar Row","sub2":"Seated Cable Row","notes":"Initiate the movement by squeezing your shoulder blades together, pull to your lower chest, avoid using momentum"},{"name":"Glute-Ham Raise","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Keep your hips straight, do Nordic ham curls if no GHR machine"},{"name":"Spider Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Preacher Curl","sub2":"Bayesian Cable Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Brace your chest against an incline bench, curl with your elbows slightly in front of you"},{"name":"Cable Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Lateral Raise","sub2":"DB Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Lean away from the cable. Focus on squeezing your delts."},{"name":"Hanging Leg Raise","warmup":"0","sets":"1","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Roman Chair Crunch","sub2":"Reverse Crunch","notes":"Knees to chest, controlled reps, straighten legs more to increase difficulty"}]},{"name":"Upper","exercises":[{"name":"2-Grip Pullup","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Pulldown","sub2":"2-Grip Lat Pulldown","notes":"First set 1.5x shoulder width grip. Second set 1.0x shoulder width grip"},{"name":"Weighted Dip (Heavy)","warmup":"2-3","sets":"1","reps":"6-8","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Weighted Dip (Back off)","warmup":"0","sets":"1","reps":"10-12","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Incline Chest-Supported DB Row","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Seated Cable Row","notes":"Keep elbows at ~30\u00b0 angle from torso. Pull the weight towards your navel"},{"name":"Standing DB Arnold Press","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"A1: DB Incline Curl","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Cable EZ Curl","sub2":"EZ Bar Curl","notes":"Brace upper back against bench, 45 degree incline, keep shoulders back as you curl"},{"name":"A2: DB French Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"~1.5 min","sub1":"Overhead Cable Triceps Extension","sub2":"EZ Bar Skull Crusher","notes":"Can perform seated or standing. Press the dumbbell straight up and down behind your head."}]},{"name":"Lower","exercises":[{"name":"DB Bulgarian Split Squat","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"Leg Press","notes":"Start with your weaker leg. Squat deep"},{"name":"DB Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Emphasize the stretch in your hamstrings, prevent your lower back from rounding"},{"name":"Goblet Squat","warmup":"1","sets":"1","reps":"12-15","rpe":"9-10","rest":"~1.5 min","sub1":"Leg Extension","sub2":"Step-Up","notes":"Hold the dumbbell underneath your chin, sit back and down, push your knees out laterally"},{"name":"A1: Leg Press Toe Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Seated Calf Raise","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Machine Crunch","warmup":"1","sets":"2","reps":"10-12","rpe":"1-10","rest":"~1.5 min","sub1":"Plate-Weighted Crunch","sub2":"Cable Crunch","notes":"Squeeze your abs to move the weight, don't use your arms to help"}]}]},{"week":8,"days":[{"name":"Full Body","exercises":[{"name":"Incline Machine Press","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Incline Smith Machine Press","sub2":"Incline DB Press","notes":"45\u00b0 incline, focus on squeezing your chest"},{"name":"Single-Leg Leg Press (Heavy)","warmup":"2-3","sets":"1","reps":"6-8 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Single-Leg Leg Press (Back off)","warmup":"0","sets":"1","reps":"10-12 per leg","rpe":"8-9","rest":"~3 min","sub1":"Machine Squat","sub2":"Hack Squat","notes":"High and wide foot positioning, start with weaker leg"},{"name":"Pendlay Row","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"T-Bar Row","sub2":"Seated Cable Row","notes":"Initiate the movement by squeezing your shoulder blades together, pull to your lower chest, avoid using momentum"},{"name":"Glute-Ham Raise","warmup":"1","sets":"1","reps":"10-12","rpe":"10","rest":"~1.5 min","sub1":"Nordic Ham Curl","sub2":"Lying Leg Curl","notes":"Keep your hips straight, do Nordic ham curls if no GHR machine"},{"name":"Spider Curl","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Preacher Curl","sub2":"Bayesian Cable Curl","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Brace your chest against an incline bench, curl with your elbows slightly in front of you"},{"name":"Cable Lateral Raise","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Machine Lateral Raise","sub2":"DB Lateral Raise","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Lean away from the cable. Focus on squeezing your delts."},{"name":"Hanging Leg Raise","warmup":"0","sets":"1","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Roman Chair Crunch","sub2":"Reverse Crunch","notes":"Knees to chest, controlled reps, straighten legs more to increase difficulty"}]},{"name":"Upper","exercises":[{"name":"2-Grip Pullup","warmup":"1-2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Pulldown","sub2":"2-Grip Lat Pulldown","notes":"First set 1.5x shoulder width grip. Second set 1.0x shoulder width grip"},{"name":"Weighted Dip (Heavy)","warmup":"2-3","sets":"1","reps":"6-8","rpe":"8-9","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Weighted Dip (Back off)","warmup":"0","sets":"1","reps":"10-12","rpe":"9-10","rest":"~3 min","sub1":"Machine Chest Press","sub2":"Flat DB Press","notes":"Tuck your elbows at 45\u00b0, lean your torso forward 15\u00b0, shoulder width or slightly wider grip"},{"name":"Incline Chest-Supported DB Row","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Seated Cable Row","notes":"Keep elbows at ~30\u00b0 angle from torso. Pull the weight towards your navel"},{"name":"Standing DB Arnold Press","warmup":"1","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"A1: DB Incline Curl","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Cable EZ Curl","sub2":"EZ Bar Curl","notes":"Brace upper back against bench, 45 degree incline, keep shoulders back as you curl"},{"name":"A2: DB French Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"~1.5 min","sub1":"Overhead Cable Triceps Extension","sub2":"EZ Bar Skull Crusher","notes":"Can perform seated or standing. Press the dumbbell straight up and down behind your head."}]},{"name":"Lower","exercises":[{"name":"DB Bulgarian Split Squat","warmup":"2","sets":"3","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Goblet Squat","sub2":"Leg Press","notes":"Start with your weaker leg. Squat deep"},{"name":"DB Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Emphasize the stretch in your hamstrings, prevent your lower back from rounding"},{"name":"Goblet Squat","warmup":"1","sets":"1","reps":"12-15","rpe":"9-10","rest":"~1.5 min","sub1":"Leg Extension","sub2":"Step-Up","notes":"Hold the dumbbell underneath your chin, sit back and down, push your knees out laterally"},{"name":"A1: Leg Press Toe Press","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Standing Calf Raise","sub2":"Seated Calf Raise","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Machine Crunch","warmup":"1","sets":"2","reps":"10-12","rpe":"1-10","rest":"~1.5 min","sub1":"Plate-Weighted Crunch","sub2":"Cable Crunch","notes":"Squeeze your abs to move the weight, don't use your arms to help"}]}]},{"week":9,"days":[{"name":"Full Body","exercises":[{"name":"Machine Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Machine Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Standing DB Arnold Press","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Seated DB Shoulder Press","sub2":"Machine Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"Nordic Ham Curl","warmup":"1","sets":"1","reps":"8-10","rpe":"10","rest":"~1.5 min","sub1":"Lying Leg Curl","sub2":"Glute-Ham Raise","notes":"Keep your hips as straight as you can, can sub for lying leg curl"},{"name":"Meadows Row","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Single-Arm DB Row","sub2":"Pendlay Row","notes":"Brace with your non-working hand against your knee, stay light, emphasize form"},{"name":"Inverse Zottman Curl","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Hammer Curl","sub2":"DB Curl","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Hammer curl on concentric, supinated curl (palms up) on the eccentric"},{"name":"Machine Lateral Raise","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Lateral Raise","sub2":"Cable Lateral Raise","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your lateral delt to move the weight"},{"name":"Pec Deck","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Flye","sub2":"DB Flye","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on bringing your inner elbows together - not your hands"}]},{"name":"Upper","exercises":[{"name":"Machine Chest Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Chest Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Pulldown","warmup":"2","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Lat Pulldown","sub2":"Weighted Pullup","notes":"Think about pulling your elbows \"down\" and \"in\". Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"Cable Shoulder Press","warmup":"1","sets":"2","reps":"12-15 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Bring cables all the way down to shoulder height, keep torso upright. Last set only do a dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps."},{"name":"Helms DB Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Machine Row","notes":"Be ultra strict with form, drive elbows out and back at 45 degree angle"},{"name":"A1: Overhead Cable Triceps Extension","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"EZ Bar Skull Crusher","sub2":"DB French Press","notes":"Do both arms at once, resist the negative"},{"name":"A2: Cable EZ Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"EZ Bar Curl","sub2":"DB Curl","notes":"Focus on squeezing your biceps. Control the negative"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"DB Walking Lunge","warmup":"2","sets":"3","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"DB Step-Up","sub2":"DB Bulgarian Split Squat","notes":"Take medium strides, minimize the amount you push off your rear leg"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"Goblet Squat","sub2":"DB Step-Up","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Standing Calf Raise","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Seated Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Plate-Weighted Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Cable Crunch","sub2":"Machine Crunch","notes":"Hold a plate or DB to your chest and crunch hard!"}]}]},{"week":10,"days":[{"name":"Full Body","exercises":[{"name":"Machine Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Machine Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Standing DB Arnold Press","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Seated DB Shoulder Press","sub2":"Machine Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"Nordic Ham Curl","warmup":"1","sets":"1","reps":"8-10","rpe":"10","rest":"~1.5 min","sub1":"Lying Leg Curl","sub2":"Glute-Ham Raise","notes":"Keep your hips as straight as you can, can sub for lying leg curl"},{"name":"Meadows Row","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Single-Arm DB Row","sub2":"Pendlay Row","notes":"Brace with your non-working hand against your knee, stay light, emphasize form"},{"name":"Inverse Zottman Curl","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Hammer Curl","sub2":"DB Curl","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Hammer curl on concentric, supinated curl (palms up) on the eccentric"},{"name":"Machine Lateral Raise","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Lateral Raise","sub2":"Cable Lateral Raise","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your lateral delt to move the weight"},{"name":"Pec Deck","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Flye","sub2":"DB Flye","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on bringing your inner elbows together - not your hands"}]},{"name":"Upper","exercises":[{"name":"Machine Chest Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Chest Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Pulldown","warmup":"2","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Lat Pulldown","sub2":"Weighted Pullup","notes":"Think about pulling your elbows \"down\" and \"in\". Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"Cable Shoulder Press","warmup":"1","sets":"2","reps":"12-15 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Bring cables all the way down to shoulder height, keep torso upright. Last set only do a dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps."},{"name":"Helms DB Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Machine Row","notes":"Be ultra strict with form, drive elbows out and back at 45 degree angle"},{"name":"A1: Overhead Cable Triceps Extension","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"EZ Bar Skull Crusher","sub2":"DB French Press","notes":"Do both arms at once, resist the negative"},{"name":"A2: Cable EZ Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"EZ Bar Curl","sub2":"DB Curl","notes":"Focus on squeezing your biceps. Control the negative"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"DB Walking Lunge","warmup":"2","sets":"3","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"DB Step-Up","sub2":"DB Bulgarian Split Squat","notes":"Take medium strides, minimize the amount you push off your rear leg"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"Goblet Squat","sub2":"DB Step-Up","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Standing Calf Raise","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Seated Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Plate-Weighted Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Cable Crunch","sub2":"Machine Crunch","notes":"Hold a plate or DB to your chest and crunch hard!"}]}]},{"week":11,"days":[{"name":"Full Body","exercises":[{"name":"Machine Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Machine Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Standing DB Arnold Press","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Seated DB Shoulder Press","sub2":"Machine Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"Nordic Ham Curl","warmup":"1","sets":"1","reps":"8-10","rpe":"10","rest":"~1.5 min","sub1":"Lying Leg Curl","sub2":"Glute-Ham Raise","notes":"Keep your hips as straight as you can, can sub for lying leg curl"},{"name":"Meadows Row","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Single-Arm DB Row","sub2":"Pendlay Row","notes":"Brace with your non-working hand against your knee, stay light, emphasize form"},{"name":"Inverse Zottman Curl","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Hammer Curl","sub2":"DB Curl","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Hammer curl on concentric, supinated curl (palms up) on the eccentric"},{"name":"Machine Lateral Raise","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Lateral Raise","sub2":"Cable Lateral Raise","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your lateral delt to move the weight"},{"name":"Pec Deck","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Flye","sub2":"DB Flye","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on bringing your inner elbows together - not your hands"}]},{"name":"Upper","exercises":[{"name":"Machine Chest Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Chest Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Pulldown","warmup":"2","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Lat Pulldown","sub2":"Weighted Pullup","notes":"Think about pulling your elbows \"down\" and \"in\". Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"Cable Shoulder Press","warmup":"1","sets":"2","reps":"12-15 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Bring cables all the way down to shoulder height, keep torso upright. Last set only do a dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps."},{"name":"Helms DB Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Machine Row","notes":"Be ultra strict with form, drive elbows out and back at 45 degree angle"},{"name":"A1: Overhead Cable Triceps Extension","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"EZ Bar Skull Crusher","sub2":"DB French Press","notes":"Do both arms at once, resist the negative"},{"name":"A2: Cable EZ Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"EZ Bar Curl","sub2":"DB Curl","notes":"Focus on squeezing your biceps. Control the negative"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"DB Walking Lunge","warmup":"2","sets":"3","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"DB Step-Up","sub2":"DB Bulgarian Split Squat","notes":"Take medium strides, minimize the amount you push off your rear leg"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"Goblet Squat","sub2":"DB Step-Up","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Standing Calf Raise","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Seated Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Plate-Weighted Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Cable Crunch","sub2":"Machine Crunch","notes":"Hold a plate or DB to your chest and crunch hard!"}]}]},{"week":12,"days":[{"name":"Full Body","exercises":[{"name":"Machine Squat (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Focus on strength here. Each week add weight or reps. Keep form consistent."},{"name":"Machine Squat (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"8-9","rest":"~3 min","sub1":"Hack Squat","sub2":"Leg Press","notes":"Drop the weight back and focus on controlling the negative. Smooth and consistent rep tempo."},{"name":"Standing DB Arnold Press","warmup":"2","sets":"2","reps":"8-10","rpe":"9-10","rest":"~2 min","sub1":"Seated DB Shoulder Press","sub2":"Machine Shoulder Press","notes":"Start with your elbows in front of you and palms facing in. Rotate the dumbbells so that your palms face forward as you press."},{"name":"Nordic Ham Curl","warmup":"1","sets":"1","reps":"8-10","rpe":"10","rest":"~1.5 min","sub1":"Lying Leg Curl","sub2":"Glute-Ham Raise","notes":"Keep your hips as straight as you can, can sub for lying leg curl"},{"name":"Meadows Row","warmup":"2","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Single-Arm DB Row","sub2":"Pendlay Row","notes":"Brace with your non-working hand against your knee, stay light, emphasize form"},{"name":"Inverse Zottman Curl","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Hammer Curl","sub2":"DB Curl","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Hammer curl on concentric, supinated curl (palms up) on the eccentric"},{"name":"Machine Lateral Raise","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"DB Lateral Raise","sub2":"Cable Lateral Raise","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on squeezing your lateral delt to move the weight"},{"name":"Pec Deck","warmup":"1","sets":"1","reps":"10-12 (dropset)","rpe":"10","rest":"~1.5 min","sub1":"Cable Flye","sub2":"DB Flye","notes":"Dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps. Focus on bringing your inner elbows together - not your hands"}]},{"name":"Upper","exercises":[{"name":"Machine Chest Press (Heavy)","warmup":"2-3","sets":"1","reps":"4-6","rpe":"8-9","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Chest Press (Back off)","warmup":"0","sets":"1","reps":"8-10","rpe":"9-10","rest":"~3 min","sub1":"Flat DB Press","sub2":"Weighted Dip","notes":"Focus on squeezing your chest"},{"name":"Machine Pulldown","warmup":"2","sets":"2","reps":"10-12 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"2-Grip Lat Pulldown","sub2":"Weighted Pullup","notes":"Think about pulling your elbows \"down\" and \"in\". Last set only do a dropset: perform 10-12 reps, drop the weight by ~50%, perform an additional 10-12 reps."},{"name":"Cable Shoulder Press","warmup":"1","sets":"2","reps":"12-15 (dropset)","rpe":"9-10","rest":"~2 min","sub1":"Machine Shoulder Press","sub2":"Seated DB Shoulder Press","notes":"Bring cables all the way down to shoulder height, keep torso upright. Last set only do a dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps."},{"name":"Helms DB Row","warmup":"1","sets":"2","reps":"10-12","rpe":"9-10","rest":"~2 min","sub1":"Chest-Supported T-Bar Row","sub2":"Machine Row","notes":"Be ultra strict with form, drive elbows out and back at 45 degree angle"},{"name":"A1: Overhead Cable Triceps Extension","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"0 min","sub1":"EZ Bar Skull Crusher","sub2":"DB French Press","notes":"Do both arms at once, resist the negative"},{"name":"A2: Cable EZ Curl","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"EZ Bar Curl","sub2":"DB Curl","notes":"Focus on squeezing your biceps. Control the negative"}]},{"name":"Lower","exercises":[{"name":"Romanian Deadlift","warmup":"2","sets":"2","reps":"10-12","rpe":"8-9","rest":"~2 min","sub1":"Romanian Deadlift","sub2":"45\u00b0 Hyperextension","notes":"Maintain a neutral lower back, set your hips back, don't allow your spine to round"},{"name":"DB Walking Lunge","warmup":"2","sets":"3","reps":"8-10","rpe":"8-9","rest":"~2 min","sub1":"DB Step-Up","sub2":"DB Bulgarian Split Squat","notes":"Take medium strides, minimize the amount you push off your rear leg"},{"name":"Leg Extension","warmup":"1","sets":"1","reps":"12-15 (dropset)","rpe":"9-10","rest":"~1.5 min","sub1":"Goblet Squat","sub2":"DB Step-Up","notes":"Dropset: perform 12-15 reps, drop the weight by ~50%, perform an additional 12-15 reps. Focus on squeezing your quads to make the weight move."},{"name":"A1: Standing Calf Raise","warmup":"1","sets":"2","reps":"15-20","rpe":"10","rest":"0 min","sub1":"Seated Calf Raise","sub2":"Leg Press Toe Press","notes":"Press all the way up to your toes, stretch your calves at the bottom, don't bounce"},{"name":"A2: Plate-Weighted Crunch","warmup":"1","sets":"2","reps":"12-15","rpe":"10","rest":"~1.5 min","sub1":"Cable Crunch","sub2":"Machine Crunch","notes":"Hold a plate or DB to your chest and crunch hard!"}]}]}];</script>
 <script>
 /* ====== State ====== */
-const STORAGE_KEY = (profile) => `essentials3x:${profile}`;
+const DATA_KEY = 'essentials3x:data';
+const PROFILE_KEY = 'essentials3x:profile';
+
+let profile = { name: '', color: 'blue' };
 let state = {
-  profile: localStorage.getItem('essentials3x:lastProfile') || 'adrian',
   week: 1,
-  day: 0,           // 0 = Full Body, 1 = Upper, 2 = Lower
-  data: null,       // { customizations: {key: {...}}, log: {key: [{date, sets:[{w,r,rpe,done}]}]} }
-  chart: null,
-  chartKey: null,
+  day: 0,
+  data: null,
 };
 
+function loadProfile() {
+  const raw = localStorage.getItem(PROFILE_KEY);
+  if (raw) { profile = JSON.parse(raw); return true; }
+  // Migration: carry over Adrian's data if it exists
+  const legacy = localStorage.getItem('essentials3x:adrian');
+  if (legacy) {
+    profile = { name: 'Adrian', color: 'blue' };
+    localStorage.setItem(DATA_KEY, legacy);
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    return true;
+  }
+  return false;
+}
+function saveProfile() {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+}
+
 function loadProfileData() {
-  const raw = localStorage.getItem(STORAGE_KEY(state.profile));
-  state.data = raw ? JSON.parse(raw) : { customizations:{}, log:{}, extraExercises:{}, exerciseOrder:{} };
+  const raw = localStorage.getItem(DATA_KEY);
+  state.data = raw ? JSON.parse(raw) : { customizations:{}, log:{}, extraExercises:{}, exerciseOrder:{}, deletedExercises:{} };
   if (!state.data.extraExercises) state.data.extraExercises = {};
   if (!state.data.exerciseOrder) state.data.exerciseOrder = {};
+  if (!state.data.deletedExercises) state.data.deletedExercises = {};
   state.week = state.data.lastWeek || 1;
   state.day  = state.data.lastDay  || 0;
 }
 function saveProfileData() {
   state.data.lastWeek = state.week;
   state.data.lastDay  = state.day;
-  localStorage.setItem(STORAGE_KEY(state.profile), JSON.stringify(state.data));
-  localStorage.setItem('essentials3x:lastProfile', state.profile);
+  localStorage.setItem(DATA_KEY, JSON.stringify(state.data));
 }
 
 /* ====== Helpers ====== */
@@ -194,17 +211,21 @@ function getOrderedItems(week, day) {
   const dayK = `W${week}.D${day}`;
   const progEx = PROGRAM[week-1].days[day].exercises;
   const extras = state.data.extraExercises[dayK] || [];
+  const deleted = state.data.deletedExercises || {};
   const stored = state.data.exerciseOrder[dayK];
   const defaultOrder = [
-    ...progEx.map((_, i) => `E${i}`),
+    ...progEx.map((_, i) => `E${i}`).filter(id => !deleted[exKey(week, day, parseInt(id.slice(1)))]),
     ...extras.map(ex => `X:${ex.id}`),
   ];
   if (!stored) return defaultOrder;
-  // Filter out stale entries (e.g. removed extras), keep all current
+  // Filter out stale entries (removed extras or deleted program exercises), keep all current
   const exCount = progEx.length;
   const extraIds = new Set(extras.map(ex => ex.id));
   const valid = stored.filter(s => {
-    if (s.startsWith('E')) return parseInt(s.slice(1)) < exCount;
+    if (s.startsWith('E')) {
+      const i = parseInt(s.slice(1));
+      return i < exCount && !deleted[exKey(week, day, i)];
+    }
     if (s.startsWith('X:')) return extraIds.has(s.slice(2));
     return false;
   });
@@ -270,12 +291,13 @@ function getLastEntry(week, day, idx) {
 }
 
 /* ====== Rendering ====== */
-function renderProfileSwitch() {
-  document.querySelectorAll('#profileSwitch button').forEach(b => {
-    b.classList.toggle('active', b.dataset.profile === state.profile);
-  });
-  document.body.style.setProperty('--accent', state.profile === 'adrian' ? '#2563eb' : '#db2777');
-  document.body.style.setProperty('--accent-soft', state.profile === 'adrian' ? '#dbeafe' : '#fce7f3');
+function renderProfileDisplay() {
+  const colors = { blue: { accent:'#2563eb', soft:'#dbeafe' }, pink: { accent:'#db2777', soft:'#fce7f3' } };
+  const c = colors[profile.color] || colors.blue;
+  document.body.style.setProperty('--accent', c.accent);
+  document.body.style.setProperty('--accent-soft', c.soft);
+  const btn = document.getElementById('profileNameBtn');
+  if (btn) btn.textContent = profile.name || 'Edit profile';
 }
 
 function renderWeekDayPickers() {
@@ -404,6 +426,15 @@ function renderWorkout() {
       });
       actions.appendChild(resetBtn);
     }
+    const delExBtn = document.createElement('button');
+    delExBtn.className = 'btn-icon'; delExBtn.title = 'Delete this exercise from the workout';
+    delExBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>`;
+    delExBtn.addEventListener('click', () => {
+      if (!confirm(`Delete "${ex.name}" from this workout? You can restore it later.`)) return;
+      state.data.deletedExercises[exKey(state.week, state.day, idx)] = true;
+      saveProfileData(); renderAll(); toast(`"${ex.name}" deleted`);
+    });
+    actions.appendChild(delExBtn);
     head.appendChild(titleWrap);
     head.appendChild(actions);
     card.appendChild(head);
@@ -465,7 +496,7 @@ function renderWorkout() {
       <label style="display:block; margin-top:8px;">Notes <textarea data-f="notes">${escapeAttr(ex.notes||'')}</textarea></label>
       <div class="row-top" style="margin-top:8px;">
         <button class="btn tiny primary" data-action="save-edit">Save changes</button>
-        <span class="muted">Edits are stored only for ${state.profile === 'adrian' ? 'Adrian' : 'Shiro'}.</span>
+        <span class="muted">Edits are saved to your profile.</span>
       </div>
     `;
     editor.querySelector('[data-action="save-edit"]').addEventListener('click', () => {
@@ -527,9 +558,10 @@ function renderWorkout() {
     editBtn.addEventListener('click', () => card.querySelector('.editor').classList.toggle('open'));
     actions.appendChild(editBtn);
     const removeBtn = document.createElement('button');
-    removeBtn.className = 'btn tiny danger'; removeBtn.textContent = 'Remove';
+    removeBtn.className = 'btn-icon'; removeBtn.title = 'Delete this exercise';
+    removeBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>`;
     removeBtn.addEventListener('click', () => {
-      if (!confirm(`Remove "${ex.name}" from this day?`)) return;
+      if (!confirm(`Delete "${ex.name}" from this day?`)) return;
       state.data.extraExercises[dayK] = (state.data.extraExercises[dayK] || []).filter(e => e.id !== id);
       if (state.data.extraExercises[dayK].length === 0) delete state.data.extraExercises[dayK];
       if (state.data.exerciseOrder[dayK]) {
@@ -537,7 +569,7 @@ function renderWorkout() {
         if (state.data.exerciseOrder[dayK].length === 0) delete state.data.exerciseOrder[dayK];
       }
       delete state.data.log[k];
-      saveProfileData(); renderAll(); toast('Exercise removed');
+      saveProfileData(); renderAll(); toast('Exercise deleted');
     });
     actions.appendChild(removeBtn);
     head.appendChild(titleWrap);
@@ -668,6 +700,34 @@ function renderWorkout() {
   addExSection.appendChild(addExForm);
   main.appendChild(addExSection);
 
+  /* ====== Deleted exercises restore panel ====== */
+  const progEx = PROGRAM[state.week-1].days[state.day].exercises;
+  const deletedKeys = progEx
+    .map((_, i) => ({ i, k: exKey(state.week, state.day, i), name: getExercise(state.week, state.day, i).name }))
+    .filter(({ k }) => state.data.deletedExercises[k]);
+  if (deletedKeys.length > 0) {
+    const details = document.createElement('details');
+    details.className = 'deleted-panel';
+    const summary = document.createElement('summary');
+    summary.textContent = `${deletedKeys.length} deleted exercise${deletedKeys.length > 1 ? 's' : ''} — click to restore`;
+    details.appendChild(summary);
+    deletedKeys.forEach(({ i, k, name }) => {
+      const row = document.createElement('div');
+      row.className = 'deleted-item';
+      row.innerHTML = `<span>${name}</span>`;
+      const restoreBtn = document.createElement('button');
+      restoreBtn.className = 'btn tiny';
+      restoreBtn.textContent = 'Restore';
+      restoreBtn.addEventListener('click', () => {
+        delete state.data.deletedExercises[k];
+        saveProfileData(); renderAll(); toast(`"${name}" restored`);
+      });
+      row.appendChild(restoreBtn);
+      details.appendChild(row);
+    });
+    main.appendChild(details);
+  }
+
   /* ====== Drag-and-drop reordering ====== */
   let dragSrcId = null;
   let dropTarget = null;
@@ -728,6 +788,7 @@ function renderSummary() {
   const day = PROGRAM[state.week-1].days[state.day];
   let total = 0, done = 0;
   day.exercises.forEach((_, idx) => {
+    if (state.data.deletedExercises[exKey(state.week, state.day, idx)]) return;
     const e = getOrCreateTodayLog(state.week, state.day, idx);
     total += e.sets.length;
     done += e.sets.filter(s => s.done).length;
@@ -742,116 +803,13 @@ function renderSummary() {
   document.getElementById('completionLabel').textContent = `${done} of ${total} sets logged`;
   document.getElementById('completionFill').style.width = total ? (done/total*100).toFixed(0)+'%' : '0%';
 
-  // Total sets logged this week (all days, including extras)
-  let weekDone = 0;
-  PROGRAM[state.week-1].days.forEach((d, di) => {
-    d.exercises.forEach((_, idx) => {
-      const k = exKey(state.week, di, idx);
-      const log = state.data.log[k] || [];
-      log.forEach(en => weekDone += en.sets.filter(s => s.done).length);
-    });
-    const dk = `W${state.week}.D${di}`;
-    (state.data.extraExercises[dk] || []).forEach(ex => {
-      const k = extraExKey(state.week, di, ex.id);
-      (state.data.log[k] || []).forEach(en => weekDone += en.sets.filter(s => s.done).length);
-    });
-  });
-  document.getElementById('weekStats').textContent = weekDone;
-}
-
-function renderChartPicker() {
-  const pick = document.getElementById('chartPick');
-  pick.innerHTML = '';
-  // Build list of unique exercise names across the whole program (so user can browse history of any)
-  const seen = new Set();
-  for (let w = 1; w <= 12; w++) {
-    PROGRAM[w-1].days.forEach((d, di) => {
-      d.exercises.forEach((_, idx) => {
-        const eff = getExercise(w, di, idx);
-        if (!seen.has(eff.name)) { seen.add(eff.name);
-          const o = document.createElement('option'); o.value = eff.name; o.textContent = eff.name; pick.appendChild(o);
-        }
-      });
-    });
-  }
-  // Include custom exercise names
-  Object.values(state.data.extraExercises || {}).forEach(arr => {
-    arr.forEach(ex => {
-      if (!seen.has(ex.name)) {
-        seen.add(ex.name);
-        const o = document.createElement('option');
-        o.value = ex.name; o.textContent = ex.name + ' (custom)';
-        pick.appendChild(o);
-      }
-    });
-  });
-
-  // Default to the first exercise of today's day
-  const todayFirst = getExercise(state.week, state.day, 0).name;
-  if (state.chartKey && Array.from(pick.options).some(o => o.value === state.chartKey)) {
-    pick.value = state.chartKey;
-  } else {
-    pick.value = todayFirst;
-    state.chartKey = todayFirst;
-  }
-  pick.onchange = () => { state.chartKey = pick.value; renderChart(); };
-}
-
-function renderChart() {
-  // Aggregate by date: best (max weight × reps) for any set logged for that exercise name
-  const series = []; // {date, top}
-  for (let w = 1; w <= 12; w++) {
-    PROGRAM[w-1].days.forEach((d, di) => {
-      d.exercises.forEach((_, idx) => {
-        const eff = getExercise(w, di, idx);
-        if (eff.name !== state.chartKey) return;
-        const k = exKey(w, di, idx);
-        (state.data.log[k] || []).forEach(en => {
-          let topWeight = 0;
-          en.sets.forEach(s => { if (s.done && +s.w) topWeight = Math.max(topWeight, +s.w); });
-          if (topWeight) series.push({ date: en.date, weight: topWeight });
-        });
-      });
-    });
-  }
-  // Include extra exercise log data
-  Object.entries(state.data.extraExercises || {}).forEach(([dk, arr]) => {
-    const parts = dk.match(/W(\d+)\.D(\d+)/);
-    if (!parts) return;
-    const w = +parts[1], di = +parts[2];
-    arr.forEach(ex => {
-      if (ex.name !== state.chartKey) return;
-      const k = extraExKey(w, di, ex.id);
-      (state.data.log[k] || []).forEach(en => {
-        let topWeight = 0;
-        en.sets.forEach(s => { if (s.done && +s.w) topWeight = Math.max(topWeight, +s.w); });
-        if (topWeight) series.push({ date: en.date, weight: topWeight });
-      });
-    });
-  });
-
-  // Sort and dedupe to one point per date (max)
-  const byDate = {};
-  series.forEach(p => { byDate[p.date] = Math.max(byDate[p.date] || 0, p.weight); });
-  const dates = Object.keys(byDate).sort();
-  const data = dates.map(d => byDate[d]);
-
-  const ctx = document.getElementById('chart');
-  if (state.chart) state.chart.destroy();
-  state.chart = new Chart(ctx, {
-    type: 'line',
-    data: { labels: dates, datasets: [{ label: state.chartKey + ' — top set (lbs/kg)', data, borderColor: getComputedStyle(document.body).getPropertyValue('--accent') || '#0d9488', backgroundColor:'rgba(13,148,136,.15)', tension:.25, fill:true, pointRadius:4 }] },
-    options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { display:true, position:'bottom' } }, scales: { y: { beginAtZero:false } } }
-  });
 }
 
 function renderAll() {
-  renderProfileSwitch();
+  renderProfileDisplay();
   renderWeekDayPickers();
   renderWorkout();
   renderSummary();
-  renderChartPicker();
-  renderChart();
 }
 
 /* ====== Utils ====== */
@@ -862,65 +820,42 @@ function toast(msg) {
   clearTimeout(window.__toastT); window.__toastT = setTimeout(() => t.classList.remove('show'), 1800);
 }
 
-/* ====== Profile + footer wiring ====== */
-document.querySelectorAll('#profileSwitch button').forEach(b => {
-  b.addEventListener('click', () => {
-    state.profile = b.dataset.profile;
-    loadProfileData();
-    saveProfileData(); // persists "lastProfile"
-    renderAll();
-    toast(`Switched to ${state.profile === 'adrian' ? 'Adrian' : 'Shiro'}`);
+/* ====== Profile modal ====== */
+function openProfileModal() {
+  const modal = document.getElementById('profileModal');
+  document.getElementById('profileModalTitle').textContent = profile.name ? 'Edit Profile' : 'Welcome!';
+  document.getElementById('profileNameInput').value = profile.name || '';
+  document.querySelectorAll('.color-opt').forEach(btn => {
+    btn.classList.toggle('selected', btn.dataset.color === (profile.color || 'blue'));
+  });
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('profileNameInput').focus(), 50);
+}
+document.querySelectorAll('.color-opt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.color-opt').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
   });
 });
+document.getElementById('profileSaveBtn').addEventListener('click', () => {
+  const name = document.getElementById('profileNameInput').value.trim();
+  if (!name) { document.getElementById('profileNameInput').focus(); return; }
+  const colorBtn = document.querySelector('.color-opt.selected');
+  profile.name = name;
+  profile.color = colorBtn ? colorBtn.dataset.color : 'blue';
+  saveProfile();
+  document.getElementById('profileModal').style.display = 'none';
+  renderAll();
+  toast('Profile saved');
+});
+document.getElementById('profileNameBtn').addEventListener('click', openProfileModal);
 
-document.getElementById('exportBtn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state.data, null, 2)], {type:'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `essentials3x_${state.profile}_${todayStr()}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('Exported');
-});
-document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
-document.getElementById('importFile').addEventListener('change', (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      const obj = JSON.parse(r.result);
-      if (!obj.customizations || !obj.log) throw new Error('Not a tracker JSON');
-      if (!confirm(`Replace ${state.profile}'s data with imported file?`)) return;
-      state.data = obj; saveProfileData(); renderAll(); toast('Imported');
-    } catch (err) { alert('Import failed: ' + err.message); }
-  };
-  r.readAsText(f);
-  e.target.value = '';
-});
-document.getElementById('resetDayBtn').addEventListener('click', () => {
-  if (!confirm("Clear today's log for this day's exercises?")) return;
-  const day = PROGRAM[state.week-1].days[state.day];
-  day.exercises.forEach((_, idx) => {
-    const k = exKey(state.week, state.day, idx);
-    state.data.log[k] = (state.data.log[k] || []).filter(e => e.date !== todayStr());
-    if (state.data.log[k].length === 0) delete state.data.log[k];
-  });
-  const dk = `W${state.week}.D${state.day}`;
-  (state.data.extraExercises[dk] || []).forEach(ex => {
-    const k = extraExKey(state.week, state.day, ex.id);
-    state.data.log[k] = (state.data.log[k] || []).filter(e => e.date !== todayStr());
-    if (state.data.log[k].length === 0) delete state.data.log[k];
-  });
-  saveProfileData(); renderAll(); toast('Today cleared');
-});
-document.getElementById('resetAllBtn').addEventListener('click', () => {
-  if (!confirm(`Reset ALL data for ${state.profile}? This cannot be undone.`)) return;
-  state.data = { customizations:{}, log:{} }; saveProfileData(); renderAll(); toast('Profile reset');
-});
 
 /* ====== Boot ====== */
+const hasProfile = loadProfile();
 loadProfileData();
 renderAll();
+if (!hasProfile) openProfileModal();
 </script>
 </body>
 </html>
